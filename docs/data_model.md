@@ -108,7 +108,7 @@ erDiagram
 	
 - Grain: Each line represents **1 unique order**.
 - Primary key: `order_id`.
-- Measures: `delivery_days`, `review_score`, `item_count`, `order_value`.
+- Measures: `delivery_days`, `review_score`, `item_count`, `order_value`, `latest_review_score`.
 - Foreign key: `customer_unique_id`, `order_date`.
 - Source: `olist_orders_dataset`, `olist_order_items_dataset`, `int_order_reviews` (one row per order, built from `olist_order_reviews_dataset`).
 
@@ -118,7 +118,7 @@ erDiagram
 | --------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `delivery_days`       | `integer` | `DATE_DIFF(order_delivered_customer_date, order_approved_at, DAY)`, `NULL` if not delivered                                                                                                                                                   | `olist_orders_dataset`                                                                |
 | `item_count`          | `integer` | - `FROM olist_orders_dataset LEFT JOIN olist_order_items_dataset`<br>- `COUNT(order_item_id)` within the same `order_id`.<br>- Default to 0, using `COALESCE(..., 0)`                                                                         | `olist_order_items_dataset`                                                           |
-| `order_value`         | `numeric` | - `FROM olist_orders_dataset LEFT JOIN olist_order_items_dataset`<br>- `SUM(price + freight_value)`of all the items with the same `order_id`.<br>- Default to 0, using `COALESCE(..., 0)                                                      | `olist_order_items_dataset`                                                           |
+| `order_value`         | `numeric` | - `FROM olist_orders_dataset LEFT JOIN olist_order_items_dataset`<br>- `SUM(price + freight_value)`of all the items with the same `order_id`.<br>- Default to 0, using `COALESCE(..., 0)`                                                     | `olist_order_items_dataset`                                                           |
 | `review_score`        | `float`   | `AVG(review_score)`                                                                                                                                                                                                                           | `olist_order_reviews_dataset`, aggregated to one row per order in `int_order_re       |
 | `latest_review_score` | `integer` | `review_score` of the most recent review (by `review_creation_date`, ties by `review_answer_timestamp`)                                                                                                                                       | `olist_order_reviews_dataset`, aggregated to one row per order in `int_order_reviews` |
 | `is_delivered`        | `boolean` | TRUE if `order_status` is 'delivered' else FALSE                                                                                                                                                                                              | `olist_orders_dataset`                                                                |
@@ -154,7 +154,7 @@ erDiagram
 	
 - Grain: Each line represents **1 unique product**.
 - Primary key: `product_id`.
-- Defaults: NULL`product_category_name`→`'unknown'`; 2 missing English names added by the seed` category_translation_patch
+- Defaults: NULL `product_category_name` →`'unknown'`; 2 missing English names added by the seed `category_translation_patch`.
 - Source: `olist_products_dataset`, `product_category_name_translation`, `category_translation_patch` (seed).
 
 #### `dim_sellers`: seller list and seller information.
@@ -214,16 +214,16 @@ erDiagram
 >
 > - **Decision:** `dim_customers` has one row per `customer_unique_id`. Location attributes (`customer_zip_code_prefix`, `customer_city`, `customer_state`) are taken from the customer's most recent order by `order_purchase_timestamp` (ties broken by `order_id`). Earlier values are overwritten, not kept as history.
 > - **Rationale:** only 39 of 96,096 customers (0.04%) ever changed state, so keeping history adds complexity without changing any KPI.
-> - **Trade-off:** for these 39 customers, all orders, including older ones, are reported under their latest state in state-level analysis (Q4b, delivery by region).
+> - **Trade-off:** for these 39 customers, all orders, including older ones, are reported under their latest state in state-level analysis (Q4 by state, delivery by region).
 > - **Alternative considered:** Type 2 (one row per version, with `valid_from` / `valid_to`, built with dbt snapshots). Revisit if the share of customers who move grows, or if an analysis needs the state *at the time of the order*.
-> - **Evidence:** see [Data profiling 4.7](docs/data_profiling.md#47-how-many-differentcustomer_statescan-acustomer_unique_idhave).
+> - **Evidence:** see [Data profiling 4.7](data_profiling.md#47-how-many-differentcustomer_statescan-acustomer_unique_idhave).
 
 > [!NOTE]
 > Why is **GMV** (Gross Merchandise Value) **included in freight** charges?
 > 
 > - **Decision:** GMV is defined as `SUM(price + freight_value)`: the total amount buyers pay for an order through the platform.
-> - **Rationale:** This makes GMV reconcilable with `fct_order_payments.payment_value`, so the two fact tables can be cross-checked for data quality. Small differences (e.g. vouchers) are expected and investigated in the process.
-> -  Profiling found 576 orders where payments differ from item value: 316 by rounding (≤ 0.05 BRL), 241 overpaid by 3,069.65 BRL in total (about 0.02% of GMV), and 19 underpaid. Voucher double-counting was ruled out; the overpaid gap grows with the number of installments (2% → 14%), consistent with credit-card interest. GMV therefore stays item-based, and `payment_value` is reported separately as cash collected. See [Data profiling 4.4](docs/data_profiling.md#44-does-the-totalpayment_valueof-each-order-matchsumprice--freight_value).
+> - **Rationale:** This makes GMV reconcilable with `fct_order_payments.payment_value`, so the two fact tables can be cross-checked for data quality.
+> - **Evidence**: Profiling found 576 orders where payments differ from item value: 316 by rounding (≤ 0.05 BRL), 241 overpaid by 3,069.65 BRL in total (about 0.02% of GMV), and 19 underpaid. Voucher double-counting was ruled out; the overpaid gap grows with the number of installments (2% → 14%), consistent with credit-card interest. GMV therefore stays item-based, and `payment_value` is reported separately as cash collected. See [Data profiling 4.4](data_profiling.md#44-does-the-totalpayment_valueof-each-order-matchsumprice--freight_value).
 > - **Note that:** category-level revenue (Q3) uses `price` only, since `freight` is not attributable to a product category.
 
 > [!NOTE]
@@ -231,7 +231,7 @@ erDiagram
 >
 > - **Decision:** orders with `order_status = 'unavailable'` are excluded from the numerator of the cancellation rate (Q6) and reported as a separate unavailability rate.
 > - **Rationale:** in most cases, these orders contained no items (maybe out of stock on the seller side), while `canceled` orders are stopped by the customer or platform. The two have different causes and different owners.
-> - **Evidence:** 603 of 609 `unavailable` orders have no rows in `olist_order_items_dataset`, see [Data profiling 4.2](docs/data_profiling.md#42-how-many-orders-have-no-items-and-what-is-their-status).
+> - **Evidence:** 603 of 609 `unavailable` orders have no rows in `olist_order_items_dataset`, see [Data profiling 4.2](data_profiling.md#42-how-many-orders-have-no-items-and-what-is-their-status).
 > - **Impact on KPIs:**
 >   - Cancellation rate = `COUNTIF(order_status = 'canceled') / COUNT(*)`, where `COUNT(*)` counts all orders in the month
 >   - Unavailability rate = `COUNTIF(order_status = 'unavailable') / COUNT(*)`
@@ -241,7 +241,7 @@ erDiagram
 >
 > - **Decision:** Q7a (average score) uses the average of all reviews of an order. Q7b (% per rating tier) uses only the most recent review of each order, ordered by `review_creation_date` (ties broken by `review_answer_timestamp`).
 > - **Rationale:** an average can be fractional (e.g. 3.5) and does not fit a 1–5 tier, while the latest review reflects the customer's final opinion and keeps Q7b at one row per order.
-> - **Evidence:** 547 orders have more than one review, see [Data profiling 4.3](docs/data_profiling.md#43-can-an-order-have-multiple-reviews).
+> - **Evidence:** 547 orders have more than one review, see [Data profiling 4.3](data_profiling.md#43-can-an-order-have-multiple-reviews).
 > - **Impact:** `fct_orders` exposes two columns: `review_score` (AVG) and `latest_review_score`.
 
 > [!NOTE]
@@ -249,7 +249,7 @@ erDiagram
 >
 > - **Decision:** each delivery KPI excludes delivered orders missing a date it needs: Q4 (delivery days) excludes 22 orders (8 without `order_delivered_customer_date`, 14 without `order_approved_at`); Q5 (on-time rate) excludes the 8 without a delivery date. The orders stay in all other KPIs (GMV, Q6, Q7).
 > - **Rationale:** the dates cannot be reliably inferred, and 22 orders are 0.02% of delivered orders, so excluding them does not change the KPIs. Substituting `order_purchase_timestamp` was rejected because it would change the meaning of delivery days.
-> - **Evidence:** see [Data profiling 4.6](docs/data_profiling.md#46-which-columns-contain-nulls).
+> - **Evidence:** see [Data profiling 4.6](data_profiling.md#46-which-columns-contain-nulls).
 > - **Impact:** `delivery_days` is NULL for these orders in `fct_orders`; Q4 and Q5 aggregate only non-NULL values.
 
 
