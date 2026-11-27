@@ -216,14 +216,14 @@ erDiagram
 > - **Rationale:** only 39 of 96,096 customers (0.04%) ever changed state, so keeping history adds complexity without changing any KPI.
 > - **Trade-off:** for these 39 customers, all orders, including older ones, are reported under their latest state in state-level analysis (Q4 by state, delivery by region).
 > - **Alternative considered:** Type 2 (one row per version, with `valid_from` / `valid_to`, built with dbt snapshots). Revisit if the share of customers who move grows, or if an analysis needs the state *at the time of the order*.
-> - **Evidence:** see [Data profiling 4.7](data_profiling.md#47-how-many-differentcustomer_statescan-acustomer_unique_idhave).
+> - **Evidence:** see [Data profiling 4.7](data_profiling.md#47-how-many-different-customer_states-can-a-customer_unique_id-have)).
 
 > [!NOTE]
 > Why is **GMV** (Gross Merchandise Value) **included in freight** charges?
 > 
 > - **Decision:** GMV is defined as `SUM(price + freight_value)`: the total amount buyers pay for an order through the platform.
 > - **Rationale:** This makes GMV reconcilable with `fct_order_payments.payment_value`, so the two fact tables can be cross-checked for data quality.
-> - **Evidence**: Profiling found 576 orders where payments differ from item value: 316 by rounding (≤ 0.05 BRL), 241 overpaid by 3,069.65 BRL in total (about 0.02% of GMV), and 19 underpaid. Voucher double-counting was ruled out; the overpaid gap grows with the number of installments (2% → 14%), consistent with credit-card interest. GMV therefore stays item-based, and `payment_value` is reported separately as cash collected. See [Data profiling 4.4](data_profiling.md#44-does-the-totalpayment_valueof-each-order-matchsumprice--freight_value).
+> - **Evidence**: Profiling found 576 orders where payments differ from item value: 316 by rounding (≤ 0.05 BRL), 241 overpaid by 3,069.65 BRL in total (about 0.02% of GMV), and 19 underpaid. Voucher double-counting was ruled out; the overpaid gap grows with the number of installments (2% → 14%), consistent with credit-card interest. GMV therefore stays item-based, and `payment_value` is reported separately as cash collected. See [Data profiling 4.4](data_profiling.md#44-does-the-total-payment_value-of-each-order-match-sumprice--freight_value).
 > - **Note that:** category-level revenue (Q3) uses `price` only, since `freight` is not attributable to a product category.
 
 > [!NOTE]
