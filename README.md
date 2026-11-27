@@ -1,5 +1,5 @@
 # Olist-analytics Project
----
+
 _End-to-end analytics engineering project: raw Olist e-commerce data → BigQuery → dbt → Power BI._
 
 ![dbt](https://img.shields.io/badge/dbt-FF694B?style=for-the-badge&logo=dbt&logoColor=white) ![BigQuery](https://img.shields.io/badge/BigQuery-4285F4?style=for-the-badge&logo=googlebigquery&logoColor=white) ![SQL](https://img.shields.io/badge/SQL-336791?style=for-the-badge&logoColor=white) ![Power BI](https://img.shields.io/badge/Power_BI-F2C811?style=for-the-badge&logo=powerbi&logoColor=black) ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white) ![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
@@ -9,7 +9,7 @@ _End-to-end analytics engineering project: raw Olist e-commerce data → BigQuer
 
 
 ## 1. Business Problem
----
+
 ### **Company & Business Model**
 
 - **Olist:** A B2B2C e-commerce enabler platform in Brazil that empowers small and medium-sized businesses (SMBs) to list and sell their products across major Brazilian marketplaces (such as Mercado Livre, Americanas, and Amazon) under a unified Olist storefront brand.
@@ -46,14 +46,12 @@ To evaluate marketplace performance and revenue generation using the Olist datas
 
 
 ## 2. Key insights
----
 
 *Coming in next phases*
 *(This section highlights the data analysis approach)*
 
 
 ## 3. Architecture
----
 
 *Coming in next phases:*
 - [ ] *Data flow diagram: Kaggle CSV → load script → BigQuery `raw` → dbt (staging → intermediate → marts) → Power BI*
@@ -78,12 +76,14 @@ erDiagram
         string    customer_unique_id FK
         date      order_date FK
         string    order_status
+        string    order_status_group
         int       delivery_days
         numeric   order_value
         int       item_count
         bool      is_delivered
         bool      is_canceled
         float     review_score
+        int       latest_review_score
         timestamp order_purchase_timestamp
         timestamp order_approved_at
         timestamp order_delivered_carrier_date
@@ -158,14 +158,12 @@ Keeping each fact at its natural grain avoids double-counting when an order has 
 
 
 ## 5. dbt Project
----
 
 *Coming in next phases*
 
 
 
 ## 6. Repository structure
----
 
 ```
 olist-analytics/                  <-- Root workspace
@@ -183,20 +181,17 @@ olist-analytics/                  <-- Root workspace
 
 
 ## 7. How to run
----
 
 *Coming in next phases*
 *(Others who follow the directions must be able to get the project running)*
 
 
 ## 8. What I learned / Next steps
----
 
 *Coming in next phases*
 
 
 ## 9. Contact
----
 
 *Add LinkedIn & Email*
 
