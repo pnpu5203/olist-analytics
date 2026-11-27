@@ -119,7 +119,7 @@ erDiagram
 | `delivery_days`       | `integer` | `DATE_DIFF(order_delivered_customer_date, order_approved_at, DAY)`, `NULL` if not delivered                                                                                                                                                   | `olist_orders_dataset`                                                                |
 | `item_count`          | `integer` | - `FROM olist_orders_dataset LEFT JOIN olist_order_items_dataset`<br>- `COUNT(order_item_id)` within the same `order_id`.<br>- Default to 0, using `COALESCE(..., 0)`                                                                         | `olist_order_items_dataset`                                                           |
 | `order_value`         | `numeric` | - `FROM olist_orders_dataset LEFT JOIN olist_order_items_dataset`<br>- `SUM(price + freight_value)`of all the items with the same `order_id`.<br>- Default to 0, using `COALESCE(..., 0)`                                                     | `olist_order_items_dataset`                                                           |
-| `review_score`        | `float`   | `AVG(review_score)`                                                                                                                                                                                                                           | `olist_order_reviews_dataset`, aggregated to one row per order in `int_order_re       |
+| `review_score`        | `float`   | `AVG(review_score)`                                                                                                                                                                                                                           | `olist_order_reviews_dataset`, aggregated to one row per order in `int_order_reviews` |
 | `latest_review_score` | `integer` | `review_score` of the most recent review (by `review_creation_date`, ties by `review_answer_timestamp`)                                                                                                                                       | `olist_order_reviews_dataset`, aggregated to one row per order in `int_order_reviews` |
 | `is_delivered`        | `boolean` | TRUE if `order_status` is 'delivered' else FALSE                                                                                                                                                                                              | `olist_orders_dataset`                                                                |
 | `is_canceled`         | `boolean` | TRUE if `order_status` is 'canceled' else FALSE                                                                                                                                                                                               | `olist_orders_dataset`                                                                |
@@ -154,7 +154,7 @@ erDiagram
 	
 - Grain: Each line represents **1 unique product**.
 - Primary key: `product_id`.
-- Defaults: NULL `product_category_name` →`'unknown'`; 2 missing English names added by the seed `category_translation_patch`.
+- Defaults: NULL `product_category_name` → `'unknown'`; 2 missing English names added by the seed `category_translation_patch`.
 - Source: `olist_products_dataset`, `product_category_name_translation`, `category_translation_patch` (seed).
 
 #### `dim_sellers`: seller list and seller information.
@@ -227,7 +227,7 @@ erDiagram
 > - **Note that:** category-level revenue (Q3) uses `price` only, since `freight` is not attributable to a product category.
 
 > [!NOTE]
-> **Why`unavailable` orders are not counted as cancellations**?
+> **Why `unavailable` orders are not counted as cancellations**?
 >
 > - **Decision:** orders with `order_status = 'unavailable'` are excluded from the numerator of the cancellation rate (Q6) and reported as a separate unavailability rate.
 > - **Rationale:** in most cases, these orders contained no items (maybe out of stock on the seller side), while `canceled` orders are stopped by the customer or platform. The two have different causes and different owners.
