@@ -74,92 +74,6 @@ D --> E[dbt staging] --> F[dbt intermediate] --> G[dbt marts] --> H[Power BI]
 
 ## 4. Data Model
 
-```mermaid
-erDiagram
-    dim_customers ||--o{ fct_orders : "customer_unique_id"
-    dim_customers ||--o{ fct_order_items : "customer_unique_id"
-    dim_customers ||--o{ fct_order_payments : "customer_unique_id"
-    dim_date      ||--o{ fct_orders : "order_date"
-    dim_date      ||--o{ fct_order_items : "order_date"
-    dim_date      ||--o{ fct_order_payments : "order_date"
-	dim_sellers   ||--o{ fct_order_items : "seller_id"
-	dim_products  ||--o{ fct_order_items : "product_id"
-
-    fct_orders {
-        string    order_id PK
-        string    customer_unique_id FK
-        date      order_date FK
-        string    order_status
-        string    order_status_group
-        int       delivery_days
-        numeric   order_value
-        int       item_count
-        bool      is_delivered
-        bool      is_canceled
-        float     review_score
-        int       latest_review_score
-        timestamp order_purchase_timestamp
-        timestamp order_approved_at
-        timestamp order_delivered_carrier_date
-        timestamp order_delivered_customer_date
-        timestamp order_estimated_delivery_date
-    }
-    fct_order_items {
-        string    order_id PK
-        int       order_item_id PK
-        string    customer_unique_id FK
-        date      order_date FK
-        string    order_status
-        string    product_id FK
-        string    seller_id FK
-        numeric   price
-        numeric   freight_value
-    }
-    fct_order_payments {
-        string    order_id PK
-        integer   payment_sequential PK
-        string    customer_unique_id FK
-        date      order_date FK
-        string    payment_type
-        integer   payment_installments
-        numeric   payment_value
-    }
-    dim_customers {
-        string customer_unique_id PK
-        string customer_zip_code_prefix 
-        string customer_city
-        string customer_state
-    }
-    dim_sellers {
-        string seller_id PK
-        string seller_zip_code_prefix 
-        string seller_city
-        string seller_state
-    }
-    dim_products {
-        string product_id PK
-        string product_category_name 
-        string product_category_name_eng
-        int    product_name_length
-        int    product_description_length
-        int    product_photo_qty
-        float  product_weight_g
-        float  product_length_cm
-        float  product_height_cm
-        float  product_width_cm
-    }
-    dim_date {
-        date   date PK
-        string day_name
-        int    month
-        string month_name
-        int    year
-        date   year_month
-        string quarter
-        bool is_weekend
-    }
-```
-
 The warehouse follows a **galaxy schema**: three fact tables at different grains share conformed dimensions (`dim_customers`, `dim_products`, `dim_sellers`, `dim_date`).
 
 - `fct_orders`: one row per order (status, delivery, review)
@@ -193,6 +107,7 @@ olist-analytics/
 │   ├── download_data.py                 # Download raw Olist CSV files from Kaggle
 │   ├── load_raw.py                      # Load CSVs as-is into BigQuery raw dataset
 │   └── reconcile_row_counts.py          # Verify CSV vs. BigQuery row counts (9/9 tables)
+├── data/raw                             # created by download_data.py (gitignored)
 └── olist_analytics/                     # dbt project
     ├── dbt_project.yml                  # dbt project configuration
     ├── packages.yml                     # dbt package dependencies (dbt_utils)
@@ -214,7 +129,7 @@ For deeper analysis behind the pipeline design, see [Data Profiling](docs/data_p
 ### **Prerequisites**
 
 - **Python 3.12+** (tested on Python 3.12)
-- **Google Cloud Project** with BigQuery enabled and a Service Account key (JSON) having BigQuery Admin / Data Editor & Job User permissions
+- **Google Cloud Project** with BigQuery enabled and a Service Account key (JSON) having Data Editor & Job User permissions
 - **Kaggle account** with API credentials (`KAGGLE_USERNAME` and `KAGGLE_KEY`)
 
 ### **Setup**
@@ -291,19 +206,12 @@ Move into the dbt project directory, install packages, verify the connection, an
 
 ```bash
 cd olist_analytics
-```
-
-```bash
 dbt deps
-```
-
-```bash
 dbt debug
-```
-
-```bash
 dbt test --select "source:olist"
 ```
+
+*Expected: `PASS=19 WARN=1 ERROR=0`. The warning on `review_id` is a known issue, see [Data Profiling](docs/data_profiling.md)*
 
 ## 8. What I learned / Next steps
 
