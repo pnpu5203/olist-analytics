@@ -94,7 +94,7 @@ sources:
               Identifier of the review. Not unique on its own: one review can cover several orders
               (known issue, data_profiling.md section 5 #9).
             data_tests:
-              # known issue, see data_profiling.md 5 #9
+              # known issue, expect 789 duplicated review_ids (814 rows), see data_profiling.md 5 #9
               - unique:
                   config:
                     severity: warn
@@ -171,3 +171,10 @@ sources:
               First 5 digits of a zip code. Not unique.
               Joins to customer and seller zip code prefixes.
               Not used by the data model
+            columns:
+              - name: geolocation_zip_code_prefix
+                description: >
+                  First 5 digits of a zip code. Not unique.
+                  Joins to customer and seller zip code prefixes.
+                data_tests:
+                  - not_null
