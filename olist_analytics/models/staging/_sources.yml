@@ -1,0 +1,174 @@
+version: 2
+
+sources:
+  - name: olist
+    description: >
+        Raw tables of the Olist Brazilian E-commerce public dataset (Kaggle: olistbr/brazilian-ecommerce),
+        covering about 100k orders placed on the Olist marketplace between 2016 and 2018.
+        Loaded as-is by `scripts/load_raw.py`: one table per CSV file, all columns typed as STRING,
+        no transformation. Monetary values are in Brazilian real (BRL).
+        Data quality findings are documented in `docs/data_profiling.md`.
+    schema: raw
+
+    tables:
+      - name: olist_orders_dataset
+        description: >
+          Order headers with status and lifecycle timestamps.
+          Grain: one row per order (`order_id`). 99,441 rows.
+          Central table of the dataset: items, payments, reviews and customers all link to it.
+          775 orders have no items (mostly `unavailable` and `canceled`), see data_profiling.md 4.2.
+        columns:
+          - name: order_id
+            description: Unique identifier of the order. Primary key.
+            data_tests:
+              - unique
+              - not_null
+          - name: customer_id
+            description: >
+              Customer key of this order, joins to `olist_customers_dataset.customer_id`.
+              Olist issues a new `customer_id` for every order, so it identifies the order's customer record,
+              not the person (use `customer_unique_id` for that).
+            data_tests:
+              - not_null
+
+      - name: olist_order_items_dataset
+        description: >
+          Items purchased in each order, with product, seller, price and freight.
+          Grain: one row per item within an order (`order_id`, `order_item_id`). 112,650 rows.
+          The same product bought twice in one order appears as two rows.
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - order_id
+                  - order_item_id
+        columns:
+          - name: order_id
+            description: Order the item belongs to. Foreign key to `olist_orders_dataset.order_id`.
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('olist', 'olist_orders_dataset')
+                    field: order_id
+          - name: order_item_id
+            description: Sequence number of the item within the order, starting at 1. Unique only together with `order_id`.
+
+      - name: olist_order_payments_dataset
+        description: >
+          Payments made for each order. An order can be paid with several methods or vouchers.
+          Grain: one row per payment (`order_id`, `payment_sequential`). 103,886 rows.
+          Payment totals differ from item value in 576 orders (mostly installment interest), see data_profiling.md 4.4.
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - order_id
+                  - payment_sequential
+        columns:
+          - name: order_id
+            description: Order paid. Foreign key to `olist_orders_dataset.order_id`.
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('olist', 'olist_orders_dataset')
+                    field: order_id
+          - name: payment_sequential
+            description: Sequence number of the payment within the order, starting at 1. Unique only together with `order_id`.
+
+      - name: olist_order_reviews_dataset
+        description: >
+          Customer satisfaction reviews sent after delivery or after the estimated delivery date.
+          Grain: one row per (`review_id`, `order_id`). 99,224 rows.
+          Reviews and orders are many-to-many: 814 rows share a `review_id` with another order
+          and 547 orders have more than one review, so reviews must be aggregated to order grain
+          before joining to orders (see data_profiling.md 4.3).
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - review_id
+                  - order_id
+        columns:
+          - name: review_id
+            description: >
+              Identifier of the review. Not unique on its own: one review can cover several orders
+              (known issue, data_profiling.md section 5 #9).
+            data_tests:
+              # known issue, expect 789 duplicated review_ids (814 rows), see data_profiling.md 5 #9
+              - unique:
+                  config:
+                    severity: warn
+          - name: order_id
+            description: Order reviewed. Foreign key to `olist_orders_dataset.order_id`.
+          - name: review_score
+            description: Satisfaction score from 1 (worst) to 5 (best). Never NULL.
+            data_tests:
+              - not_null
+    
+      - name: olist_customers_dataset
+        description: >
+          Customer record attached to each order, with location.
+          Grain: one row per `customer_id`, which is one row per order (99,441 rows).
+          The person behind the order is `customer_unique_id` (96,096 distinct);
+          39 of them appear with more than one state (data_profiling.md 4.7).
+        columns:
+          - name: customer_id
+            description: Customer key for one order. Primary key; joins to `olist_orders_dataset.customer_id`.
+            data_tests:
+              - unique
+              - not_null
+          - name: customer_unique_id
+            description: Identifier of the actual customer across orders. Use it to count unique or repeat customers.
+            data_tests:
+              - not_null
+
+      - name: olist_products_dataset
+        description: >
+          Product catalog with category and physical attributes.
+          Grain: one row per product (`product_id`). 32,951 rows.
+          610 products miss category and all descriptive attributes; 2 miss dimensions (data_profiling.md 4.6).
+          Two column names keep the source typo `lenght`; they are renamed in staging.
+        columns:
+          - name: product_id
+            description: Unique identifier of the product. Primary key.
+            data_tests:
+              - unique
+              - not_null
+
+      - name: olist_sellers_dataset
+        description: >
+          Sellers registered on the Olist marketplace, with location.
+          Grain: one row per seller (`seller_id`). 3,095 rows.
+        columns:
+          - name: seller_id
+            description: Unique identifier of the seller. Primary key.
+            data_tests:
+              - unique
+              - not_null
+
+      - name: product_category_name_translation
+        description: >
+          Lookup from Portuguese to English product category names.
+          Grain: one row per Portuguese category (`product_category_name`). 71 rows.
+          2 categories used by products are missing (13 products); they are patched with the seed
+          `category_translation_patch` in staging (data_profiling.md 4.8).
+        columns:
+          - name: product_category_name
+            description: Category name in Portuguese. Primary key; matches `olist_products_dataset.product_category_name`.
+            data_tests:
+              - unique
+              - not_null
+
+      - name: olist_geolocation_dataset
+        description: >
+          Latitude and longitude for Brazilian zip code prefixes.
+          Grain: none enforced; the same `geolocation_zip_code_prefix` appears many times with slightly
+          different coordinates (1,000,163 rows). Deduplicated to one row per prefix in `stg_geolocation`
+          (Phase 2) before joining to customers and sellers.
+        columns:
+          - name: geolocation_zip_code_prefix
+            description: >
+              First 5 digits of a zip code. Not unique.
+              Joins to customer and seller zip code prefixes.
+            data_tests:
+              - not_null
