@@ -170,11 +170,5 @@ sources:
             description: >
               First 5 digits of a zip code. Not unique.
               Joins to customer and seller zip code prefixes.
-              Not used by the data model
-            columns:
-              - name: geolocation_zip_code_prefix
-                description: >
-                  First 5 digits of a zip code. Not unique.
-                  Joins to customer and seller zip code prefixes.
-                data_tests:
-                  - not_null
+            data_tests:
+              - not_null
